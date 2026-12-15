@@ -1,6 +1,6 @@
 {
   "name": "@tradejs/plugin-defillama",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tracks seven-day changes in global and chain-level stablecoin supply and compares daily DEX volume with its seven-day average in TradeJS.",
   "type": "module",
   "packageManager": "yarn@4.13.0",
@@ -48,7 +48,7 @@
   },
   "sideEffects": false,
   "devDependencies": {
-    "@tradejs/types": "^3.1.30",
+    "@tradejs/types": "^3.1.31-beta.348",
     "prettier": "^3.6.2",
     "tsup": "^8.5.1",
     "typescript": "^5.9.2"
@@ -69,7 +69,7 @@
   "license": "MIT",
   "author": "aleksnick (https://github.com/aleksnick)",
   "peerDependencies": {
-    "@tradejs/types": "^3.1.30"
+    "@tradejs/types": "^3.1.31-beta.348"
   },
   "prettier": {
     "singleQuote": true

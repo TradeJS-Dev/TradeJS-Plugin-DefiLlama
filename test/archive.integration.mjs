@@ -64,7 +64,7 @@ test('archives two series atomically per import and replays corrections offline'
     join(root, 'tradejs.config.cjs'),
     "module.exports={dataProviders:['@tradejs/plugin-defillama']}",
   );
-  const { planCollection, observeInputs } = createRequire(
+  const { planCollection, observeInputs, createGateBinding } = createRequire(
     join(root, 'package.json'),
   )('@tradejs/plugin-defillama');
   const day = 86400000,
@@ -78,6 +78,31 @@ test('archives two series atomically per import and replays corrections offline'
   const inputs = observeInputs.filter((input) =>
     jobs.some((job) => job.dataset === input.dataset),
   );
+  const { projectAiFeatures } = host('@tradejs/core/aiFeatures');
+  const binding = createGateBinding({
+    mode: 'required',
+    datasets: jobs.map((j) => j.dataset),
+  });
+  const gate = async (snapshot, at, diagnostic = false) => {
+    const plan = await createDataPlan(
+      root,
+      'SOLUSDT',
+      { contextRequirements: { dataProviders: binding.requirements } },
+      {
+        inputs: binding.dataInputs,
+        snapshot,
+        diagnostic,
+      },
+    );
+    const frame = await resolveDataFrame(plan, at);
+    const signal = {
+      additionalIndicators: { baseContext: { providers: frame.providers } },
+    };
+    return {
+      blocked: frame.blocked,
+      values: projectAiFeatures(frame.features, { signal, payload: {} }).values,
+    };
+  };
   const query = { projectRoot: root, from: today - 8 * day, to: today };
   const collect = (job, operation = 'sync') =>
     collectProvider({
@@ -133,6 +158,11 @@ test('archives two series atomically per import and replays corrections offline'
   const change = (d) => d.inputs[supply.dataset].values.stableSupplyChange7dPct;
   await collect(supply, 'backfill');
   const history = await collect(dex, 'backfill');
+  for (const diagnostic of [true, false]) {
+    const estimate = await gate(history.snapshot, Date.now(), diagnostic);
+    assert.match(estimate.blocked, /DATA_PROVIDER_UNAVAILABLE/);
+    assert.deepEqual(Object.values(estimate.values), [null, null]);
+  }
   assert.equal(
     ratio(await read('SOLUSDT', history.snapshot, Date.now())),
     null,
@@ -182,6 +212,17 @@ test('archives two series atomically per import and replays corrections offline'
   const revised = await read('RAYUSDT', c.snapshot, after);
   assert.ok(Math.abs(change(revised) - 10) < 1e-8);
   assert.equal(ratio(revised), 3);
+  const original = await gate(b.snapshot, before);
+  assert.equal(original.blocked, undefined);
+  assert.equal(
+    original.values['providers.defillama.dexVolume.dexVolumeVs7d'],
+    3,
+  );
+  const key = 'providers.defillama.stableSupply.stableSupplyChange7dPct';
+  assert.equal(original.values[key], change(first));
+  assert.deepEqual(await gate(c.snapshot, after - 1), original);
+  assert.deepEqual(await gate(b.snapshot, after), original);
+  assert.equal((await gate(c.snapshot, after)).values[key], change(revised));
   assert.equal(
     (await read('UNKNOWNUSDT', c.snapshot, after)).inputs[supply.dataset]
       .status,

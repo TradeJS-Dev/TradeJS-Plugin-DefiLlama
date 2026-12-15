@@ -4,7 +4,7 @@
 
 Track how the supply of USD-pegged stablecoins changes on Solana and worldwide, and compare daily Solana DEX volume with the previous seven days. This [TradeJS](https://tradejs.dev) data provider uses the [public DefiLlama API](https://api-docs.defillama.com/llms-free.txt). No API key is required.
 
-The plugin runs in `observe` mode. Values appear in `decision.inputs` for analysis and stay out of trading signals, model inputs and orders. Collection uses the host's HTTP transport. Replay works offline.
+Use these features in AI Gate and backtests, or choose `observe` to keep them in `decision.inputs` for analysis only. Replay works offline.
 
 | Dataset                        | Field                     | Measurement                                                                         |
 | ------------------------------ | ------------------------- | ----------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ Use Node.js 24 and Yarn 4. Build and run the offline tests in a clone of this re
 corepack enable
 yarn install --immutable
 yarn checks
-yarn pack -o tradejs-plugin-defillama-0.1.0.tgz
+yarn pack -o tradejs-plugin-defillama-0.2.0.tgz
 ```
 
 **Host compatibility.** Collection and replay require a [TradeJS build](https://github.com/TradeJS-Dev/TradeJS) with data provider API v1, `data:sync`, `data:coverage` and the `dailyGroup`, `globalViewOf`, `observeOnly`, `rechecks` and `diagnostics` fields. TradeJS 3.1.30 predates this support. The plugin can build and run its unit tests independently.
@@ -28,7 +28,7 @@ yarn pack -o tradejs-plugin-defillama-0.1.0.tgz
 In your TradeJS Project, install the archive from the build directory. Adjust the relative path if needed.
 
 ```sh
-yarn add file:../TradeJS-Plugin-DefiLlama/tradejs-plugin-defillama-0.1.0.tgz
+yarn add file:../TradeJS-Plugin-DefiLlama/tradejs-plugin-defillama-0.2.0.tgz
 ```
 
 Add the package to `dataProviders` in `tradejs.config.ts`.
@@ -43,6 +43,27 @@ export default defineConfig(basePreset, {
 ```
 
 Import `observeInputs` from `@tradejs/plugin-defillama` and set `dataInputs: observeInputs` on the candle strategy you want to observe. Filter the array by `dataset` to select individual series.
+
+## AI Gate and backtests
+
+This example selects the global series. Omit `datasets` to select all three. Each value needs eight closed days available in the archive by decision time. Corrections take effect when received. Running `data:backfill` cannot create features for past signals.
+
+```ts
+import { createGateBinding } from '@tradejs/plugin-defillama';
+
+const binding = createGateBinding({
+  mode: 'optional',
+  datasets: ['defillama.globalStableSupply'],
+});
+const contextRequirements = { dataProviders: binding.requirements };
+const dataInputs = binding.dataInputs;
+```
+
+Add `contextRequirements.dataProviders` to the strategy manifest and set `dataInputs` on that strategy in your Project. For repeatable backtests pass both `--dataInputs` (input array) and `--dataSnapshot` (saved archive snapshot) to `backtest` as JSON.
+
+In `postProcessLocalAnalysis`, read `payload.featureSnapshot?.values['providers.defillama.globalStableSupply.stableSupplyChange7dPct']`. In `optional` mode handle missing values separately from zero. In `required` mode any missing selected value blocks entries and position increases.
+
+Version 0.2.0 uses `@tradejs/types@^3.1.31-beta.348`. Backtest rules using `registered.providers.defillama.globalStableSupply.stableSupplyChange7dPct` require a TradeJS build with registered provider predicates. This feature is absent from `beta.348`. When upgrading from 0.1.0, recreate bindings with the package helpers for `projectionVersion: 2`. The archive keeps `schemaVersion: 1`. Keep the old package for exact replay of previous decisions.
 
 ## Collect daily observations
 
@@ -66,7 +87,7 @@ Pin the `snapshot` from the final coverage report to reproduce all series togeth
 - Data older than 48 hours is `stale`, including weekends.
 - A gap, chain change or zero denominator yields `partial` and `null`. A zero volume with a positive baseline yields 0.
 - The current day appears only in import diagnostics. Sync checks existing archived dates for corrections and preserves previous revisions.
-- `data:backfill` marks history as `reconstructed`. Only explicit diagnostic runs with `diagnostic: true` include it.
+- `data:backfill` marks history as `reconstructed`. Viewing this history requires `observe`, `diagnostic: true` and a host with `DataReader.mode`.
 
 ## Integration test
 

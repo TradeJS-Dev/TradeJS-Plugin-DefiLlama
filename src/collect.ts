@@ -4,7 +4,7 @@ import type {
   DataPage,
   DataRecord,
   DataRequest,
-} from './protocol';
+} from '@tradejs/types';
 import { chains, mappingVersion, type Series } from './chains';
 
 export const day = 86_400_000;

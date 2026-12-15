@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dataProviderEntries,
+  createGateBinding,
   observeInputs,
   planCollection,
 } from '../dist/index.js';
@@ -55,7 +56,7 @@ function project(ds, page, subject = 'solana') {
     {
       asOf: now,
       subject,
-      rows: page.rows.map((r) => ({ ...r, availableAt: now })),
+      rows: page.rows.map((r) => ({ ...r, observedAt: now, availableAt: now })),
     },
     {},
   );
@@ -155,8 +156,59 @@ test('keeps global and target features distinct and the initial backfill diagnos
   assert.equal(world.fields.stableSupplyChange7dPct.scope, 'global');
   assert.equal(supply.fields.stableSupplyChange7dPct.scope, 'target');
   assert.ok(observeInputs.every((i) => i.mode === 'observe'));
-  assert.ok(dataProviderEntries[0].datasets.every((d) => d.observeOnly));
+  assert.ok(dataProviderEntries[0].datasets.every((d) => !d.observeOnly));
   assert.throws(() => world.parseParams({ scope: 'global' }));
+});
+test('declares only selected gate fields without mutating observe bindings', () => {
+  const { dataInputs, requirements } = createGateBinding({
+    datasets: [world.id],
+    mode: 'required',
+  });
+  const spec = { dataset: world.id, schemaVersion: 1, projectionVersion: 2 };
+  assert.deepEqual(dataInputs, [{ ...spec, params: {}, mode: 'required' }]);
+  assert.deepEqual(requirements, [
+    { ...spec, fields: ['stableSupplyChange7dPct'] },
+  ]);
+  assert.ok(createGateBinding().dataInputs.every((i) => i.mode === 'optional'));
+  assert.ok(observeInputs.every((i) => i.mode === 'observe'));
+  for (const ds of [supply, dex, world])
+    assert.equal(Object.values(ds.fields)[0].ai, true);
+  for (const datasets of [[], [world.id, world.id], ['other']])
+    assert.throws(() => createGateBinding({ datasets }));
+  assert.throws(() => createGateBinding({ mode: 'observe' }));
+});
+test('rejects late and reconstructed rows at the signal even on hosts without reader mode', async () => {
+  const page = await load(dex, volumes);
+  const rows = page.rows.map((r) => ({
+    ...r,
+    observedAt: now,
+    availableAt: now,
+  }));
+  const read = (mode, patch) =>
+    dex.project(
+      {
+        mode,
+        subject: 'solana',
+        asOf: now,
+        rows: rows.with(2, { ...rows[2], ...patch }),
+      },
+      {},
+    ).values.dexVolumeVs7d;
+  for (const mode of [undefined, 'optional', 'required']) {
+    assert.equal(read(mode, {}), 3);
+    for (const patch of [
+      { availableAt: now + 1 },
+      { observedAt: now + 1 },
+      { provenance: 'reconstructed' },
+      { availableAt: rows[2].end - 1 },
+    ]) {
+      assert.equal(read(mode, patch), null);
+    }
+  }
+  assert.equal(
+    read('observe', { provenance: 'reconstructed', observedAt: now + 1 }),
+    3,
+  );
 });
 test('separates older history and checks closed dates beyond the sync window', async () => {
   const mixed = await load(supply, balances, { from: today - 9 * day });
