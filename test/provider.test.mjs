@@ -279,3 +279,82 @@ test('isolates failed imports, rejects unsupported subjects and respects the bud
   assert.equal(ok.coverage.length, 1);
   assert.equal(seen.length, 2);
 });
+
+test('expands chain coverage from the decision timestamp without rewriting Solana', async () => {
+  const at = Date.UTC(2026, 11, 15, 15, 11);
+  const added = {
+    ETHUSDT: 'Ethereum',
+    BNBUSDT: 'BSC',
+    ARBUSDT: 'Arbitrum',
+    AEROUSDT: 'Base',
+    AVAXUSDT: 'Avalanche',
+  };
+  const symbols = Object.keys(added);
+  assert.deepEqual(planCollection(symbols, at - 1).unmapped, symbols);
+  assert.equal(
+    planCollection([...symbols, 'SOLUSDT', 'RAYUSDT'], at, true).jobs.length,
+    13,
+  );
+  assert.deepEqual(
+    planCollection(['BTCUSDT', 'ETHUSDC', 'BASEUSDT'], at).jobs,
+    [],
+  );
+  for (const [symbol, source] of Object.entries(added)) {
+    const subject = source.toLowerCase();
+    const planned = planCollection([symbol], at);
+    assert.deepEqual(planned.jobs, [
+      { dataset: supply.id, subjects: [subject] },
+      { dataset: dex.id, subjects: [subject] },
+    ]);
+    for (const ds of [supply, dex]) {
+      assert.equal(
+        new URL(ds.resources[subject].url).pathname.split('/').pop(),
+        source,
+      );
+      const page = await load(ds, ds === dex ? volumes : balances, {
+        subjects: [subject],
+      });
+      assert.equal(page.rows.length, 8);
+      assert(
+        page.rows.every(
+          (r) => r.value.mappingVersion === 2 && r.value.sourceChain === source,
+        ),
+      );
+      const projected = ds.project(
+        {
+          asOf: at,
+          subject,
+          rows: page.rows.map((r) => ({
+            ...r,
+            observedAt: at,
+            availableAt: at,
+          })),
+        },
+        {},
+      );
+      assert.ok(Number.isFinite(Object.values(projected.values)[0]));
+      page.rows[0].value.mappingVersion = 1;
+      assert.deepEqual(
+        Object.values(
+          ds.project(
+            {
+              asOf: at,
+              subject,
+              rows: page.rows.map((r) => ({
+                ...r,
+                observedAt: at,
+                availableAt: at,
+              })),
+            },
+            {},
+          ).values,
+        ),
+        [null],
+      );
+    }
+  }
+  for (const subject of ['solana', 'global']) {
+    const page = await load(supply, balances, { subjects: [subject] });
+    assert(page.rows.every((r) => r.value.mappingVersion === 1));
+  }
+});

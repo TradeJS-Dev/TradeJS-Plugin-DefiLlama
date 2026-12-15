@@ -5,20 +5,19 @@ import type {
   DataRecord,
   DataRequest,
 } from '@tradejs/types';
-import { chains, mappingVersion, type Series } from './chains';
+import { supportedChains, chainSource, type Series } from './chains';
 
 export const day = 86_400_000;
 export const parserVersion = 1;
 
 function source(series: Series, subject: string) {
-  if (series === 'stableSupply' && subject === 'global') return 'all';
-  const chain = chains.find((c) => c.chainId === subject);
-  if (!chain) throw Error('Unsupported DefiLlama subject');
-  return chain[series];
+  if (series === 'dexVolume' && subject === 'global')
+    throw Error('Unsupported DefiLlama subject');
+  return chainSource(subject).source;
 }
 
 export function resources(series: Series) {
-  const subjects: string[] = chains.map((c) => c.chainId);
+  const subjects: string[] = [...supportedChains];
   if (series === 'stableSupply') subjects.push('global');
   const base =
     series === 'stableSupply'
@@ -142,7 +141,7 @@ export async function* collect(
         value: {
           chainId: subject,
           sourceChain,
-          mappingVersion,
+          mappingVersion: chainSource(subject).mappingVersion,
           parserVersion,
           [series]: amount,
         },

@@ -6,7 +6,7 @@ import type {
   DataInput,
   DataRequirement,
 } from '@tradejs/types';
-import { mappings, mappingVersion, type Series } from './chains';
+import { mappings, chainSource, type Series } from './chains';
 import { collect, day, parserVersion, resources } from './collect';
 
 export { planCollection } from './chains';
@@ -45,7 +45,7 @@ function project(
         : row.provenance !== 'reconstructed' || reader.mode !== 'observe') ||
       row.subject !== subject ||
       row.value.chainId !== subject ||
-      row.value.mappingVersion !== mappingVersion ||
+      row.value.mappingVersion !== chainSource(subject).mappingVersion ||
       row.value.parserVersion !== parserVersion
     )
       return missing('window');

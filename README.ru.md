@@ -12,7 +12,7 @@
 corepack enable
 yarn install --immutable
 yarn checks
-yarn pack -o tradejs-plugin-defillama-0.2.0.tgz
+yarn pack -o tradejs-plugin-defillama-0.3.0.tgz
 ```
 
 Для сбора данных и воспроизведения нужна сборка [TradeJS](https://github.com/TradeJS-Dev/TradeJS) с поддержкой поставщиков данных версии 1 и дневных окон. Проверьте наличие команд `data:sync` и `data:coverage` и полей `dailyGroup`, `globalViewOf`, `observeOnly`, `rechecks` и `diagnostics`. В версии TradeJS 3.1.30 этой поддержки ещё нет.
@@ -24,7 +24,7 @@ export TRADEJS_FRAMEWORK_REPOSITORY_ROOT=/path/to/TradeJS
 node --env-file=.env --test ../tradejs-plugin-defillama/test/archive.integration.mjs
 ```
 
-В отдельном тестовом Project установите архив командой `yarn add file:../tradejs-plugin-defillama/tradejs-plugin-defillama-0.2.0.tgz`. Добавьте `dataProviders: ['@tradejs/plugin-defillama']` в параметры `defineConfig`. Для наблюдения в привязке свечной стратегии укажите `dataInputs: observeInputs`, импортировав список из пакета. Для одного ряда оставьте в списке только нужный идентификатор. В режиме `observe` значения доступны в `decision.inputs` для анализа. Они не влияют на сигналы, модель и заявки.
+В отдельном тестовом Project установите архив командой `yarn add file:../tradejs-plugin-defillama/tradejs-plugin-defillama-0.3.0.tgz`. Добавьте `dataProviders: ['@tradejs/plugin-defillama']` в параметры `defineConfig`. Для наблюдения в привязке свечной стратегии укажите `dataInputs: observeInputs`, импортировав список из пакета. Для одного ряда оставьте в списке только нужный идентификатор. В режиме `observe` значения доступны в `decision.inputs` для анализа. Они не влияют на сигналы, модель и заявки.
 
 | Ключ в `decision.inputs`       | Поле в `values`           | Смысл                                                                      |
 | ------------------------------ | ------------------------- | -------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ node --env-file=.env --test ../tradejs-plugin-defillama/test/archive.integration
 | `defillama.globalStableSupply` | `stableSupplyChange7dPct` | Такое же изменение по всему миру                                           |
 | `defillama.dexVolume`          | `dexVolumeVs7d`           | Оборот DEX сети за сутки, делённый на средний оборот предыдущих семи суток |
 
-`globalStableSupply` читает объект `global` из `stableSupply`. Для мира используется отдельный запрос `all`. Справочник версии 1 связывает `SOLUSDT` и [`RAYUSDT`](https://docs.raydium.io/ray) с `solana` для решений с 13 декабря 2026 года, 00:00 UTC. До этой даты и для других инструментов сетевые данные имеют статус `unmapped`.
+`globalStableSupply` читает объект `global` из `stableSupply`. Для мира используется отдельный запрос `all`. Справочник версии 1 связывает `SOLUSDT` и [`RAYUSDT`](https://docs.raydium.io/ray) с `solana` для решений с 13 декабря 2026 года, 00:00 UTC. С 15 декабря 2026 года, 15:11 UTC, версия 2 добавляет Ethereum (`ETHUSDT`), BNB Chain (`BNBUSDT`, ключ `bsc`), Arbitrum (`ARBUSDT`), Base ([Aerodrome](https://aerodrome.finance/), `AEROUSDT`) и Avalanche (`AVAXUSDT`). Для Solana и мирового ряда сохранена версия 1. До появления каждой привязки и для остальных инструментов сетевые данные имеют статус `unmapped`.
 
 ## AI Gate и бэктесты
 
@@ -53,7 +53,7 @@ const dataInputs = binding.dataInputs;
 
 В `postProcessLocalAnalysis` читайте `payload.featureSnapshot?.values['providers.defillama.globalStableSupply.stableSupplyChange7dPct']`. При `optional` обработайте пропуск отдельно, сохраняя различие между `null` и нулём. При `required` отсутствие любого выбранного значения блокирует вход и увеличение позиции.
 
-Версия 0.2.0 использует `@tradejs/types@^3.1.31-beta.348`. Для правил бэктеста с путями вида `registered.providers.defillama.globalStableSupply.stableSupplyChange7dPct` нужна сборка TradeJS с поддержкой этих путей. В `beta.348` её ещё нет. При переходе с 0.1.0 пересоздайте привязки через функции пакета для `projectionVersion: 2`. Архив сохраняет `schemaVersion: 1`. Для точного повтора старых решений оставьте прежнюю версию пакета.
+Версия 0.3.0 использует `@tradejs/types@^3.1.31-beta.348`. Для правил бэктеста с путями вида `registered.providers.defillama.globalStableSupply.stableSupplyChange7dPct` нужна сборка TradeJS с поддержкой этих путей. В `beta.348` её ещё нет. При переходе с 0.1.0 пересоздайте привязки через функции пакета для `projectionVersion: 2`. Архив сохраняет `schemaVersion: 1`. Для точного повтора старых решений оставьте прежнюю версию пакета.
 
 ## Сбор из Project
 
