@@ -4,6 +4,10 @@
 
 Track how the supply of USD-pegged stablecoins changes on six networks and worldwide, and compare daily network DEX volume with the previous seven days. This [TradeJS](https://tradejs.dev) data provider uses the [public DefiLlama API](https://api-docs.defillama.com/llms-free.txt). No API key is required.
 
+> **[Trading risks](https://docs.tradejs.dev/introduction/trading-risks)**
+>
+> Data can be delayed or incomplete. The data and examples do not constitute investment advice. Trading can result in losses.
+
 Use these features in AI Gate and backtests, or choose `observe` to keep them in `decision.inputs` for analysis only. Replay works offline.
 
 | Dataset                        | Field                     | Measurement                                                                         |
